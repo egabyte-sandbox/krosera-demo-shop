@@ -1,0 +1,49 @@
+# krosera-demo-shop
+
+Demo customer application for Krosera (Paperclip project KRS, issue EGA-8172, book 03d REQ-DMO-001/002). Public sandbox copy (K-36), deleted after the 1b acceptance.
+It plays an ordinary customer app: the product opens fix PRs against this repo and never sees product code here.
+Synthetic data only. GitHub Actions is off for all Egabyte repos: build and redeploy are local scripts.
+
+| Part | What it is |
+| --- | --- |
+| `shop/` | Spring Boot 4.0.8 order service (catalog, orders, stock, checkout, users), 8 cataloged bugs, traffic generator, GELF logging to Graylog. Port **18450**. |
+| `control/` | Plain-JDK demo controller and scenario panel ("Hata üret", "Durdur", "Sıfırla"). Port **18451**, loopback only. |
+| `scripts/deploy-local.sh` | The "CD": build, then (re)start the shop as a host process or a container. Writes `.demo/last-build.txt`. |
+| `scripts/loop-proof.sh` | One or more full loop rounds in a scratch clone. |
+| `docs/bug-catalog.md` | The eight bugs: class, trigger, expected exception, file. |
+
+## Run
+
+```bash
+./mvnw -B verify                              # shop + control, unit tests (about 1 min)
+bash scripts/deploy-local.sh                  # host process on 127.0.0.1:18450, traffic on, GELF off
+DEPLOY_MODE=docker DEMO_SCENARIOS=1,3 bash scripts/deploy-local.sh   # container on the Krosera Graylog network
+java -jar control/target/demo-control.jar     # scenario panel on http://127.0.0.1:18451/
+```
+
+Settings are environment variables. Shop: `DEMO_SCENARIOS` (active bugs at start, `1,4`), `DEMO_TRAFFIC` (`false` turns
+the generator off), `DEMO_ENV`, `DEMO_COMMIT` (set by the deploy script to the full sha), profile `gelf` (log to
+`GELF_HOST:GELF_PORT`, TCP, null-byte framed; default `graylog:12201`), profile `noversion` (records without
+version/commit, REQ-ING-006). Controller: `DEMO_REPO_DIR`, `DEMO_BASE_TAG` (`demo-baseline`), `DEMO_BRANCH` (`main`),
+`DEMO_SHOP_URL`, `DEMO_CONTROL_PORT`, `DEMO_BASH` (Git Bash path on Windows), `DEMO_REINTRODUCE_MODE` (`pr` default, `local`).
+
+## The loop (REQ-DMO-002)
+
+1. **Hata üret** (panel or `java -jar demo-control.jar generate <n>`): if bug *n* is in the code, only its traffic is
+   switched on. If a merged fix removed it, the controller reverts that fix (a `git revert` PR, squash-merged; in `local`
+   mode a plain commit), redeploys with `deploy-local.sh`, waits for health, then switches the traffic on.
+2. The generator sends the trigger input; the same stack trace lands in Graylog.
+3. The product catches it (new problem, or regression after a deployed fix), opens a fix PR; the presenter merges it.
+4. Redeploy (`scripts/deploy-local.sh`): the error disappears from Graylog while the bug traffic keeps flowing.
+5. Back to 1. The number of rounds is not limited; Graylog is never cleared.
+
+**Sıfırla** closes open PRs whose branch starts with `krosera/` (`DEMO_AUTOFIX_PREFIX`), restores the tree of the
+`demo-baseline` tag with one commit (history is kept, no force-push) and redeploys without scenarios.
+
+`demo-baseline` is a tag on the `main` commit that holds all eight bugs; the Release engineer creates it after the
+first merge of this code. Pull-request mode needs `gh` logged in with push and merge rights on this repo.
+
+## Build time (REQ-DMO-002 target: under 90 s)
+
+Measured on the Egabyte build PC, `mvnw -pl shop clean package` including unit tests: 36, 43 and 41 s; without tests
+11 s. Docker image with warm cache: 9 s. See `.demo/last-build.txt` after each deploy.

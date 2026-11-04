@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Demo senaryo paneli</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 2rem auto; max-width: 56rem; padding: 0 1rem; color: #1b1f24; }
+  h1 { font-size: 1.25rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid #d8dde3; }
+  .pill { display: inline-block; padding: .1rem .5rem; border-radius: 1rem; font-size: .8rem; }
+  .bug { background: #fde3e3; color: #8a1c1c; }
+  .fixed { background: #dff3e4; color: #1d5c2e; }
+  .on { background: #fff1c9; color: #7a5200; }
+  button { font: inherit; padding: .35rem .8rem; cursor: pointer; }
+  #msg { margin-top: 1rem; min-height: 1.4rem; color: #444; }
+  .meta { color: #555; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Demo senaryo paneli</h1>
+<p class="meta" id="meta">yükleniyor…</p>
+<table>
+  <thead><tr><th>#</th><th>Bug</th><th>Sınıf</th><th>Kodda</th><th>Trafik</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p><button id="reset">Sıfırla</button></p>
+<div id="msg" role="status"></div>
+<script>
+const rows = document.getElementById('rows'), msg = document.getElementById('msg'), meta = document.getElementById('meta');
+let busy = false;
+
+async function api(path, method) {
+  const res = await fetch(path, { method: method || 'GET' });
+  return res.json();
+}
+
+async function act(path, label) {
+  if (busy) return;
+  busy = true; msg.textContent = label + ' çalışıyor…';
+  try { msg.textContent = (await api(path, 'POST')).message; } catch (e) { msg.textContent = 'Hata: ' + e; }
+  busy = false; refresh();
+}
+
+async function refresh() {
+  if (busy) return;
+  const s = await api('/api/status');
+  meta.textContent = 'sipariş servisi: ' + (s.shopUp ? 'ayakta, commit ' + s.commit : 'kapalı');
+  rows.innerHTML = '';
+  for (const b of s.bugs) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + b.id + '</td><td>' + b.title + '</td><td>' + b.rootCause + '</td>'
+      + '<td><span class="pill ' + (b.inCode ? 'bug' : 'fixed') + '">' + (b.inCode ? 'bug var' : 'düzeltilmiş') + '</span></td>'
+      + '<td>' + (b.active ? '<span class="pill on">hata üretiyor</span>' : '—') + '</td>'
+      + '<td><button data-g="' + b.id + '">Hata üret</button> <button data-s="' + b.id + '">Durdur</button></td>';
+    rows.appendChild(tr);
+  }
+}
+
+rows.addEventListener('click', e => {
+  const g = e.target.dataset.g, st = e.target.dataset.s;
+  if (g) act('/api/scenarios/' + g + '/generate', 'Bug ' + g + ' için hata üret');
+  if (st) act('/api/scenarios/' + st + '/stop', 'Bug ' + st + ' durdur');
+});
+document.getElementById('reset').addEventListener('click', () => {
+  if (confirm('Açık autofix PR\'ları kapatılır, depo temel etikete döner, uygulama yeniden dağıtılır. Devam?')) act('/api/reset', 'Sıfırla');
+});
+refresh(); setInterval(refresh, 3000);
+</script>
+</body>
+</html>

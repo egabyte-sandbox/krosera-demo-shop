@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <springProperty scope="context" name="DEMO_ENV" source="demo.env" defaultValue="demo"/>
+    <springProperty scope="context" name="DEMO_VERSION" source="demo.version" defaultValue="unknown"/>
+    <springProperty scope="context" name="DEMO_COMMIT" source="demo.commit" defaultValue="unknown"/>
+    <springProperty scope="context" name="GELF_HOST" source="demo.gelf.host" defaultValue="graylog"/>
+    <springProperty scope="context" name="GELF_PORT" source="demo.gelf.port" defaultValue="12201"/>
+
+    <!-- Profile "gelf" ships structured logs to the Graylog GELF TCP input (null-byte framed), through an async
+         queue so a slow or absent Graylog never blocks a request. Profile "noversion" drops version and commit
+         from every record (REQ-ING-006 variant: logs without version information). -->
+    <springProfile name="gelf &amp; !noversion">
+        <appender name="GELF_TCP" class="de.siegmar.logbackgelf.GelfTcpAppender">
+            <graylogHost>${GELF_HOST}</graylogHost>
+            <graylogPort>${GELF_PORT}</graylogPort>
+            <connectTimeout>3000</connectTimeout>
+            <reconnectInterval>10</reconnectInterval>
+            <encoder class="de.siegmar.logbackgelf.GelfEncoder">
+                <originHost>krosera-demo-shop</originHost>
+                <includeRawMessage>false</includeRawMessage>
+                <includeMarker>true</includeMarker>
+                <includeLevelName>true</includeLevelName>
+                <shortPatternLayout class="ch.qos.logback.classic.PatternLayout">
+                    <pattern>%m%nopex</pattern>
+                </shortPatternLayout>
+                <fullPatternLayout class="ch.qos.logback.classic.PatternLayout">
+                    <pattern>%m%n</pattern>
+                </fullPatternLayout>
+                <staticField>service:krosera-demo-shop</staticField>
+                <staticField>env:${DEMO_ENV}</staticField>
+                <staticField>version:${DEMO_VERSION}</staticField>
+                <staticField>commit:${DEMO_COMMIT}</staticField>
+            </encoder>
+        </appender>
+    </springProfile>
+    <springProfile name="gelf &amp; noversion">
+        <appender name="GELF_TCP" class="de.siegmar.logbackgelf.GelfTcpAppender">
+            <graylogHost>${GELF_HOST}</graylogHost>
+            <graylogPort>${GELF_PORT}</graylogPort>
+            <connectTimeout>3000</connectTimeout>
+            <reconnectInterval>10</reconnectInterval>
+            <encoder class="de.siegmar.logbackgelf.GelfEncoder">
+                <originHost>krosera-demo-shop</originHost>
+                <includeRawMessage>false</includeRawMessage>
+                <includeMarker>true</includeMarker>
+                <includeLevelName>true</includeLevelName>
+                <shortPatternLayout class="ch.qos.logback.classic.PatternLayout">
+                    <pattern>%m%nopex</pattern>
+                </shortPatternLayout>
+                <fullPatternLayout class="ch.qos.logback.classic.PatternLayout">
+                    <pattern>%m%n</pattern>
+                </fullPatternLayout>
+                <staticField>service:krosera-demo-shop</staticField>
+                <staticField>env:${DEMO_ENV}</staticField>
+            </encoder>
+        </appender>
+    </springProfile>
+    <springProfile name="gelf">
+        <appender name="GELF" class="ch.qos.logback.classic.AsyncAppender">
+            <queueSize>2048</queueSize>
+            <discardingThreshold>0</discardingThreshold>
+            <neverBlock>true</neverBlock>
+            <appender-ref ref="GELF_TCP"/>
+        </appender>
+    </springProfile>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <springProfile name="gelf">
+            <appender-ref ref="GELF"/>
+        </springProfile>
+    </root>
+</configuration>

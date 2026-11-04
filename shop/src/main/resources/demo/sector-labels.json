@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "flows": ["login", "order", "payment", "catalog"],
+  "sets": [
+    {
+      "id": "insurance",
+      "name": {"en": "Insurance", "tr": "Sigorta"},
+      "labels": {
+        "login": {"en": "Policyholder sign-in", "tr": "Poliçe sahibi girişi"},
+        "order": {"en": "Policy application", "tr": "Poliçe başvurusu"},
+        "payment": {"en": "Premium payment", "tr": "Prim ödemesi"},
+        "catalog": {"en": "Coverage catalog", "tr": "Teminat kataloğu"}
+      },
+      "transactionId": {"en": "Application no", "tr": "Başvuru no"}
+    },
+    {
+      "id": "banking",
+      "name": {"en": "Banking", "tr": "Banka"},
+      "labels": {
+        "login": {"en": "Customer sign-in", "tr": "Müşteri girişi"},
+        "order": {"en": "Loan application", "tr": "Kredi başvurusu"},
+        "payment": {"en": "Payment and transfer", "tr": "Ödeme ve havale"},
+        "catalog": {"en": "Product offers", "tr": "Ürün teklifleri"}
+      },
+      "transactionId": {"en": "Application no", "tr": "Başvuru no"}
+    },
+    {
+      "id": "industry",
+      "name": {"en": "Industry", "tr": "Sanayi"},
+      "labels": {
+        "login": {"en": "Supplier portal sign-in", "tr": "Tedarikçi portalı girişi"},
+        "order": {"en": "Purchase order", "tr": "Satın alma siparişi"},
+        "payment": {"en": "Invoice settlement", "tr": "Fatura ödemesi"},
+        "catalog": {"en": "Parts catalog", "tr": "Parça kataloğu"}
+      },
+      "transactionId": {"en": "Order no", "tr": "Sipariş no"}
+    }
+  ]
+}

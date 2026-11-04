@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: krosera-demo-shop
+  config:
+    import: classpath:catalog-cache.yml
+
+server:
+  port: 18450
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%X{flow:-}/%X{request_id:-}] %logger{20} - %msg%n"
+
+demo:
+  env: ${DEMO_ENV:demo}
+  version: '@project.version@'
+  commit: ${DEMO_COMMIT:unknown}
+  scenarios: ${DEMO_SCENARIOS:}
+  traffic:
+    enabled: ${DEMO_TRAFFIC:true}
+    base-url: http://127.0.0.1:${server.port}
+    rate-per-second: 4
+    error-share: 0.06
+  # Graylog GELF input (TCP); used only with the "gelf" profile.
+  gelf:
+    host: ${GELF_HOST:graylog}
+    port: ${GELF_PORT:12201}
+
+shop:
+  payment:
+    provider-url: http://127.0.0.1:${server.port}

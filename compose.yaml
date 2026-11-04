@@ -1,0 +1,27 @@
+# Demo shop container on the Krosera Graylog network (EGA-8164 owns the Graylog stack and the network).
+# Local loopback only. Start/redeploy with: DEPLOY_MODE=docker bash scripts/deploy-local.sh
+name: ega-test-krs-demo
+
+networks:
+  default:
+    name: ega-test-krs-graylog
+    external: true
+
+services:
+  shop:
+    image: ${DEMO_IMAGE:-ega-test-krs-demo-shop:pending}
+    container_name: ega-test-krs-demo-shop
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-gelf}
+      GELF_HOST: graylog
+      GELF_PORT: "12201"
+      DEMO_ENV: ${DEMO_ENV:-demo}
+      DEMO_COMMIT: ${DEMO_COMMIT:-unknown}
+      DEMO_SCENARIOS: ${DEMO_SCENARIOS:-}
+    ports:
+      - "127.0.0.1:18450:18450"
+    mem_limit: 512m
+    cpus: 0.5
+    restart: unless-stopped
+    labels:
+      com.egabyte.testenv: "true"
