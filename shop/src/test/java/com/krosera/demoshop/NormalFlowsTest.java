@@ -20,6 +20,11 @@ class NormalFlowsTest extends ShopHarness {
     }
 
     @Test
+    void listsLastPartialPage() {
+        assertThat(get("/api/products?page=4&size=10").getStatusCode().is2xxSuccessful()).isTrue();
+    }
+
+    @Test
     void searchesCatalog() {
         assertThat(get("/api/products/search?q=lamp").getStatusCode().is2xxSuccessful()).isTrue();
     }
