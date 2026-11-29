@@ -45,6 +45,14 @@ class NormalFlowsTest extends ShopHarness {
     }
 
     @Test
+    void rejectsZeroInstallments() {
+        var checkout = new CheckoutController.CheckoutRequest(1002, 24_900, 0);
+        var response = post("/api/checkout", checkout);
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody()).contains("installments must be at least 1");
+    }
+
+    @Test
     void reservesStock() {
         var reserve = new StockController.ReserveRequest("SKU-010", 1);
         assertThat(post("/api/stock/reserve", reserve).getStatusCode().value()).isEqualTo(200);
