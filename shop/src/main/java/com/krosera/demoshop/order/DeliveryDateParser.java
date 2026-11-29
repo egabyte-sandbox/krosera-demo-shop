@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter;
 /** Parses the delivery date sent by the checkout form (dd/MM/yyyy). */
 final class DeliveryDateParser {
 
-    private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("MM/dd/yyyy");
+    private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private DeliveryDateParser() {
     }
