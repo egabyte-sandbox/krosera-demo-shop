@@ -8,6 +8,11 @@ import com.krosera.demoshop.payment.CheckoutController;
 import com.krosera.demoshop.user.UserController;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** Ordinary traffic must work on the baseline: only the scenario inputs break it. */
@@ -48,6 +53,33 @@ class NormalFlowsTest extends ShopHarness {
     void reservesStock() {
         var reserve = new StockController.ReserveRequest("SKU-010", 1);
         assertThat(post("/api/stock/reserve", reserve).getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test
+    void concurrentReservationsNeverOversellLimitedStock() {
+        post("/api/stock/SKU-LTD/restock", new StockController.RestockRequest(5));
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<CompletableFuture<Integer>> calls = IntStream.range(0, 8)
+                    .mapToObj(i -> CompletableFuture.supplyAsync(() -> {
+                        try {
+                            start.await();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                        return post("/api/stock/reserve", new StockController.ReserveRequest("SKU-LTD", 1))
+                                .getStatusCode().value();
+                    }, pool))
+                    .toList();
+            start.countDown();
+            List<Integer> statuses = calls.stream().map(CompletableFuture::join).toList();
+            assertThat(statuses).doesNotContain(500);
+            assertThat(statuses).filteredOn(s -> s == 200).hasSize(5);
+            assertThat(statuses).filteredOn(s -> s == 409).hasSize(3);
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test
