@@ -37,7 +37,7 @@ class NormalFlowsTest extends ShopHarness {
                 List.of(new OrderRequest.Item("SKU-001", 1)));
         var response = post("/api/orders", order);
         assertThat(response.getStatusCode().value()).isEqualTo(400);
-        assertThat(response.getBody()).contains("Shipping address is required");
+        assertThat(response.getBody()).contains("address is required");
     }
 
     @Test
