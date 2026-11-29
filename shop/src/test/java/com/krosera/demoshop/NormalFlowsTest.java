@@ -33,11 +33,13 @@ class NormalFlowsTest extends ShopHarness {
 
     @Test
     void rejectsOrderWithoutAddress() {
-        OrderRequest order = new OrderRequest("ada", null, "03/04/2026",
-                List.of(new OrderRequest.Item("SKU-001", 1)));
-        var response = post("/api/orders", order);
-        assertThat(response.getStatusCode().value()).isEqualTo(400);
-        assertThat(response.getBody()).contains("address is required");
+        for (String address : new String[] {null, "   "}) {
+            OrderRequest order = new OrderRequest("ada", address, "03/04/2026",
+                    List.of(new OrderRequest.Item("SKU-001", 1)));
+            var response = post("/api/orders", order);
+            assertThat(response.getStatusCode().value()).isEqualTo(400);
+            assertThat(response.getBody()).contains("address is required");
+        }
     }
 
     @Test
