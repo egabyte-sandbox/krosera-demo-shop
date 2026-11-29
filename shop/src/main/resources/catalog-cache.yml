@@ -2,4 +2,4 @@
 shop:
   catalog:
     cache:
-      enable: true
+      enabled: true
