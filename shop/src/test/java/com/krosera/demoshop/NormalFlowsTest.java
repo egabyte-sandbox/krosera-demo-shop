@@ -32,6 +32,13 @@ class NormalFlowsTest extends ShopHarness {
     }
 
     @Test
+    void createsOrderWithoutAddress() {
+        OrderRequest order = new OrderRequest("ada", null, "03/04/2026",
+                List.of(new OrderRequest.Item("SKU-001", 1)));
+        assertThat(post("/api/orders", order).getStatusCode().value()).isEqualTo(201);
+    }
+
+    @Test
     void registersAdultAndLogsIn() {
         var register = new UserController.RegisterRequest("ada", LocalDate.now().minusYears(35));
         assertThat(post("/api/users", register).getStatusCode().value()).isEqualTo(201);
