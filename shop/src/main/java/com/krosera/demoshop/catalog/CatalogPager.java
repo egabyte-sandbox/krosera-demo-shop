@@ -13,7 +13,9 @@ final class CatalogPager {
         if (from >= all.size()) {
             return List.of();
         }
-        int to = from + size > all.size() ? all.size() - 1 : from + size;
+        // The last page may hold fewer than size items because the list runs out before the page is full,
+        // so it ends at all.size() (subList's end index is exclusive).
+        int to = from + size > all.size() ? all.size() : from + size;
         return all.subList(from, to);
     }
 }
