@@ -13,7 +13,7 @@ final class CatalogPager {
         if (from >= all.size()) {
             return List.of();
         }
-        int to = Math.min(from + size, all.size());
+        int to = from + size > all.size() ? all.size() - 1 : from + size;
         return all.subList(from, to);
     }
 }
