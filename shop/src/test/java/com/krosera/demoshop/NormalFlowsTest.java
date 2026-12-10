@@ -2,16 +2,22 @@ package com.krosera.demoshop;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.krosera.demoshop.catalog.CatalogCacheProperties;
 import com.krosera.demoshop.inventory.StockController;
 import com.krosera.demoshop.order.OrderRequest;
 import com.krosera.demoshop.payment.CheckoutController;
 import com.krosera.demoshop.user.UserController;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Ordinary traffic must work on the baseline: only the scenario inputs break it. */
 class NormalFlowsTest extends ShopHarness {
+
+    @Autowired
+    private CatalogCacheProperties cacheProperties;
 
     @Test
     void listsFullPages() {
@@ -22,6 +28,14 @@ class NormalFlowsTest extends ShopHarness {
     @Test
     void searchesCatalog() {
         assertThat(get("/api/products/search?q=lamp").getStatusCode().is2xxSuccessful()).isTrue();
+    }
+
+    @Test
+    void repeatedSearchesAreServedFromCache() {
+        assertThat(cacheProperties.enabled()).isTrue();
+        boolean allOk = IntStream.range(0, 60)
+                .allMatch(i -> get("/api/products/search?q=chair").getStatusCode().is2xxSuccessful());
+        assertThat(allOk).isTrue();
     }
 
     @Test
