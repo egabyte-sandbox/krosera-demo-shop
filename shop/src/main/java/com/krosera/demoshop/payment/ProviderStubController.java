@@ -25,10 +25,19 @@ public class ProviderStubController {
 
     @PostMapping("/authorize")
     public String authorize(@RequestParam int amount) throws InterruptedException {
+        stallDuringOutage();
+        return "AUTH-" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
+    }
+
+    @PostMapping("/receipt")
+    public void receipt(@RequestParam long orderId) throws InterruptedException {
+        stallDuringOutage();
+    }
+
+    private void stallDuringOutage() throws InterruptedException {
         if (flags.isActive(6) && ThreadLocalRandom.current().nextDouble() < STALL_RATIO) {
             log.debug("Provider stub stalls for {} ms", STALL_MILLIS);
             Thread.sleep(STALL_MILLIS);
         }
-        return "AUTH-" + ThreadLocalRandom.current().nextInt(100_000, 999_999);
     }
 }

@@ -19,6 +19,14 @@ baseline, not a runtime switch: a fix PR changes the code, and the bug stays gon
 Every record carries `service`, `version`, `commit` (full sha), `env`, `request_id` and `flow` (`login`, `order`,
 `payment`, `catalog`). The `flow` field is what the product's workflow map groups problems by.
 
+## Entry point fields (EGMS-710)
+
+Records of a request carry `http_request_method` and `http_route` (the route template, e.g. `/api/stock/{sku}/restock`).
+Records of the `payment-receipts` listener (`payment/PaymentReceiptListener`, an in-memory queue) carry
+`messaging_system` and `messaging_destination_name`. The names are the OpenTelemetry ones, dots written as underscores.
+The listener sends the receipt of a paid order through the provider, so while scenario 6 is on it also logs
+`payment.ReceiptDeliveryException`.
+
 ## Proof that each bug manifests
 
 `mvnw -pl shop verify -Pcatalog` runs `BugCatalogTest`: one test per bug, each sends the trigger input to a booted
