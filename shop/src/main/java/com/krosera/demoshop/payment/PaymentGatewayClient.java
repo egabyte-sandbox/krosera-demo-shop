@@ -22,6 +22,14 @@ public class PaymentGatewayClient {
         this.client = RestClient.builder().baseUrl(providerUrl).requestFactory(factory).build();
     }
 
+    public void sendReceipt(long orderId) {
+        try {
+            client.post().uri("/provider/receipt?orderId={o}", orderId).retrieve().toBodilessEntity();
+        } catch (ResourceAccessException e) {
+            throw new PaymentProviderTimeoutException("Payment provider call failed: " + e.getMessage(), e);
+        }
+    }
+
     public String authorize(int amountCents) {
         try {
             return client.post().uri("/provider/authorize?amount={a}", amountCents).retrieve().body(String.class);
