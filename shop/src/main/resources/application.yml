@@ -19,14 +19,19 @@ logging:
 
 demo:
   env: ${DEMO_ENV:demo}
-  version: '@project.version@'
+  # DEMO_VERSION overrides the build version (two-version test environment, EGMS-1954).
+  version: ${DEMO_VERSION:@project.version@}
   commit: ${DEMO_COMMIT:unknown}
   scenarios: ${DEMO_SCENARIOS:}
   traffic:
     enabled: ${DEMO_TRAFFIC:true}
-    base-url: http://127.0.0.1:${server.port}
-    rate-per-second: 4
+    # DEMO_TRAFFIC_BASE_URL sends the generated traffic through a load balancer instead of this instance.
+    base-url: ${DEMO_TRAFFIC_BASE_URL:http://127.0.0.1:${server.port}}
+    rate-per-second: ${DEMO_TRAFFIC_RATE:4}
     error-share: 0.06
+  # Partial refund scenario (EGMS-1954), off by default; also PUT /demo/api/refund-scenario?active=true.
+  refunds:
+    traffic: ${DEMO_REFUND_TRAFFIC:false}
   # Graylog GELF input (TCP); used only with the "gelf" profile.
   gelf:
     host: ${GELF_HOST:graylog}
