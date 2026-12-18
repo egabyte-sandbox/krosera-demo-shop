@@ -77,20 +77,53 @@ class ReconDemoTest {
 
     @Test
     void theApprovalIsWrittenBeforeTheOrderRequestAndRetriesKeepTheTransactionId() {
-        List<String> seenAtRequest = new ArrayList<>();
-        shop.onRequest = txId -> {
-            String runId = txId.split("-")[1];
-            seenAtRequest.add(txId + "=" + records(get(runId, "/approvals")).stream()
-                    .anyMatch(a -> txId.equals(a.get("txId"))));
-        };
+        Map<String, Instant> firstArrival = new LinkedHashMap<>();
+        shop.onRequest = txId -> firstArrival.putIfAbsent(txId, clock.instant());
         shop.failOnce.add("-A");
 
         String runId = startRun("standard");
 
-        assertThat(seenAtRequest).containsOnly("ORD-" + runId + "-A=true", "ORD-" + runId + "-B=true",
-                "ORD-" + runId + "-C=true", "ORD-" + runId + "-D=true");
+        List<Map<String, Object>> approvals = records(get(runId, "/approvals"));
+        assertThat(firstArrival).hasSize(4);
+        for (Map<String, Object> approval : approvals) {
+            assertThat(Instant.parse((String) approval.get("approvedAt")))
+                    .isBefore(firstArrival.get((String) approval.get("txId")));
+        }
         assertThat(shop.received()).extracting(FakeShop.Received::txId).startsWith("ORD-" + runId + "-A", "ORD-" + runId + "-A");
         assertThat(records(get(runId, "/orders")).get(0).get("attempts")).isEqualTo(2L);
+    }
+
+    /** Review finding (K1 round 1): no empty or partial approval/order list while the run is still running. */
+    @Test
+    void approvalsAndOrdersAreNotListedWhileTheRunIsRunning() {
+        List<ReconRuns.Reply> duringRun = new ArrayList<>();
+        shop.onRequest = txId -> {
+            String runId = txId.split("-")[1];
+            for (String part : List.of("/approvals", "/orders")) {
+                duringRun.add(recon.handle("GET", "/demo/runs/" + runId + part, null).orElseThrow());
+            }
+        };
+
+        String runId = startRun("standard");
+
+        assertThat(duringRun).hasSize(8).allSatisfy(reply -> {
+            assertThat(reply.status()).isEqualTo(409);
+            Map<String, Object> answer = Json.object(Json.parse(reply.body()));
+            assertThat(answer.get("status")).isEqualTo("running");
+            assertThat(answer.get("complete")).isEqualTo(false);
+            assertThat(answer).containsEntry("records", null).containsEntry("completeThrough", null);
+        });
+        Map<String, Object> meta = get(runId, "");
+        for (String part : List.of("/approvals", "/orders")) {
+            Map<String, Object> after = get(runId, part);
+            assertThat(after.get("status")).isEqualTo("done");
+            assertThat(after.get("complete")).isEqualTo(true);
+            assertThat(after.get("completeThrough")).isEqualTo(meta.get("finishedAt"));
+            assertThat(records(after)).hasSize(4);
+        }
+        ReconRuns.Reply unknown = recon.handle("GET", "/demo/runs/RNOPE/orders", null).orElseThrow();
+        assertThat(unknown.status()).isEqualTo(404);
+        assertThat(Json.object(Json.parse(unknown.body()))).containsEntry("records", null).containsEntry("complete", false);
     }
 
     @Test

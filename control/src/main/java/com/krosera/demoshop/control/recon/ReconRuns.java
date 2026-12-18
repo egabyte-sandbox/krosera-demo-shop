@@ -21,7 +21,9 @@ import java.util.regex.Pattern;
  *   (retries keep the id); the scenario may change the quantity at this point;</li>
  *   <li>hand the order receipt (product and quantity read from the HTTP 201 body) to the invoice desk.</li>
  * </ol>
- * Approvals, order receipts and invoices are exported separately; the scenario name is shown only to the operator
+ * Approvals, order receipts and invoices are exported separately. Approvals and order receipts are listed only once
+ * the run has finished ({@code complete: true}, {@code completeThrough} = end of the run); while it runs, or for a run
+ * not held here, the answer is 409 or 404 with {@code complete: false} and {@code records: null}. The scenario name is shown only to the operator
  * (start answer, run list), never in the exports. In memory only, per process; at most {@link InvoiceDesk#MAX_RUNS}
  * runs are kept. No payment, refund, legal invoice or notification is created.
  */
@@ -79,18 +81,23 @@ public final class ReconRuns {
             }
             Run run = run(runId);
             if (run == null) {
-                Map<String, Object> unknown = new LinkedHashMap<>();
-                unknown.put("runId", runId);
-                unknown.put("status", "unknown");
-                unknown.put("message", "this controller does not hold the run");
-                return Optional.of(new Reply(404, Json.write(unknown)));
+                return Optional.of(new Reply(404, Json.write(incomplete(runId, "unknown",
+                        "this controller does not hold the run (never started here, evicted, or lost with a restart)"))));
             }
-            Object body = switch (part) {
-                case "approvals" -> records(runId, run.ledger.all().stream().map(Approval::toJson).toList());
-                case "orders" -> records(runId, run.receipts().stream().map(OrderReceipt::toJson).toList());
-                default -> run.meta();
-            };
-            return Optional.of(new Reply(200, Json.write(body)));
+            if (part.isEmpty()) {
+                return Optional.of(new Reply(200, Json.write(run.meta())));
+            }
+            // Status first: once it says finished, the run's records can no longer change.
+            String status = run.status();
+            Instant finishedAt = run.finishedAt();
+            if (finishedAt == null) {
+                return Optional.of(new Reply(409, Json.write(incomplete(runId, status,
+                        "the run is still running; its " + part + " are listed once it has finished"))));
+            }
+            List<Map<String, Object>> rows = part.equals("approvals")
+                    ? run.ledger.all().stream().map(Approval::toJson).toList()
+                    : run.receipts().stream().map(OrderReceipt::toJson).toList();
+            return Optional.of(new Reply(200, Json.write(records(runId, status, finishedAt, rows))));
         } catch (IllegalArgumentException e) {
             return Optional.of(new Reply(400, Json.write(Map.of("message", String.valueOf(e.getMessage())))));
         }
@@ -211,10 +218,27 @@ public final class ReconRuns {
         return rows;
     }
 
-    private static Map<String, Object> records(String runId, List<Map<String, Object>> rows) {
+    /** A finished run's approvals or order receipts: complete, nothing is added after {@code finishedAt}. */
+    private static Map<String, Object> records(String runId, String status, Instant finishedAt,
+            List<Map<String, Object>> rows) {
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("runId", runId);
+        json.put("status", status);
+        json.put("complete", true);
+        json.put("completeThrough", finishedAt.toString());
         json.put("records", rows);
+        return json;
+    }
+
+    /** No list at all (never an empty or partial one) while the run is running or when it is not held here. */
+    private static Map<String, Object> incomplete(String runId, String status, String message) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put("runId", runId);
+        json.put("status", status);
+        json.put("complete", false);
+        json.put("completeThrough", null);
+        json.put("records", null);
+        json.put("message", message);
         return json;
     }
 
@@ -256,6 +280,10 @@ public final class ReconRuns {
 
         synchronized void finish(Instant at) {
             finishedAt = at;
+        }
+
+        synchronized Instant finishedAt() {
+            return finishedAt;
         }
 
         synchronized String status() {

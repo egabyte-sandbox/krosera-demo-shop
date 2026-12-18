@@ -77,7 +77,8 @@ payment, refund, legal invoice or notification is created.
   B gets no invoice, C two different invoices, D one invoice sent twice; `clean` is the healthy run; `price-d` is
   `standard` with D invoiced at 90 TL. The invoice desk is never given the approvals.
 - Exports, read-only: `GET /demo/runs/{runId}` (price list, `invoiceDueSeconds`, transactions),
-  `/approvals`, `/orders` (fields from the order responses), `/invoices` (every delivery as delivered: tx id, invoice
+  `/approvals`, `/orders` (fields from the order responses; both listed only once the run has finished, with
+  `complete: true` and `completeThrough`; while it runs 409 `status: running`, `records: null`), `/invoices` (every delivery as delivered: tx id, invoice
   id, product, quantity, amount in kuruş, currency). `/invoices` states `status` (`collecting` = complete up to the last
   processed delivery, `complete` = the driver sealed the run, complete up to the read) and `completeThrough`. A run the
   process does not hold (lost with a restart, evicted) answers 404 `status: unknown`, `records: null`, never an empty
