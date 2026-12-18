@@ -1,5 +1,7 @@
 package com.krosera.demoshop.control;
 
+import com.krosera.demoshop.control.recon.ReconRuns;
+import com.krosera.demoshop.control.recon.ShopOrders;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -7,6 +9,9 @@ import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,6 +23,7 @@ import java.util.regex.Pattern;
  *   java -jar demo-control.jar generate 3      "Hata üret" for bug 3
  *   java -jar demo-control.jar stop 3 | reset | status
  * </pre>
+ * The server also hosts the reconciliation demo ({@code /demo/runs}, EGMS-1502, see {@link ReconRuns}).
  */
 public final class DemoControl {
 
@@ -35,7 +41,9 @@ public final class DemoControl {
         }
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), settings.port()), 0);
         server.setExecutor(Executors.newFixedThreadPool(4));
-        server.createContext("/", exchange -> handle(operations, exchange));
+        ReconRuns recon = new ReconRuns(ShopOrders.http(settings.shopUrl()), Clock.systemUTC(),
+                Duration.ofSeconds(Long.parseLong(System.getenv().getOrDefault("DEMO_INVOICE_DUE_SECONDS", "300"))));
+        server.createContext("/", exchange -> handle(operations, recon, exchange));
         server.start();
         System.out.println("demo-control on http://127.0.0.1:" + settings.port() + "/ repo=" + settings.repoDir());
     }
@@ -50,11 +58,14 @@ public final class DemoControl {
         };
     }
 
-    private static void handle(Operations operations, HttpExchange exchange) throws IOException {
+    private static void handle(Operations operations, ReconRuns recon, HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         String method = exchange.getRequestMethod();
         try {
-            if (method.equals("GET") && path.equals("/")) {
+            Optional<ReconRuns.Reply> reply = recon.handle(method, path, exchange.getRequestURI().getRawQuery());
+            if (reply.isPresent()) {
+                send(exchange, reply.get().status(), "application/json; charset=utf-8", reply.get().body());
+            } else if (method.equals("GET") && path.equals("/")) {
                 send(exchange, 200, "text/html; charset=utf-8", resource("/panel.html"));
             } else if (method.equals("GET") && path.equals("/api/status")) {
                 send(exchange, 200, "application/json", operations.status());
