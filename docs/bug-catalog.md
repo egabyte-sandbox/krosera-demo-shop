@@ -27,6 +27,14 @@ Records of the `payment-receipts` listener (`payment/PaymentReceiptListener`, an
 The listener sends the receipt of a paid order through the provider, so while scenario 6 is on it also logs
 `payment.ReceiptDeliveryException`.
 
+## Delivery date fields (EGMS-1493)
+
+Records of `POST /api/orders` carry `delivery_date_input`, the delivery date exactly as the form sent it (only when it
+is 1-32 characters of `[0-9A-Za-z/.: -]`; anything else is left out), and, once the order is accepted,
+`delivery_date`, the ISO date the order was created with. A rejected date (bug 2, day above 12) therefore still shows
+its input on the error record, and an accepted day-month swap shows both values side by side: `12/05/2026` in,
+`2026-12-05` out. The fields only describe what happened; the traffic generator and the parser stay as they are.
+
 ## Proof that each bug manifests
 
 `mvnw -pl shop verify -Pcatalog` runs `BugCatalogTest`: one test per bug, each sends the trigger input to a booted
