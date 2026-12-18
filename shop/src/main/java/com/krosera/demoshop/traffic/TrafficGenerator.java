@@ -1,6 +1,7 @@
 package com.krosera.demoshop.traffic;
 
 import com.krosera.demoshop.logging.BusinessTx;
+import com.krosera.demoshop.scenario.RefundScenario;
 import com.krosera.demoshop.scenario.ScenarioFlags;
 import java.time.LocalDate;
 import java.util.ArrayDeque;
@@ -35,18 +36,20 @@ public class TrafficGenerator {
     private static final String GOOD_ADDRESS = "12 Market Street, Springfield";
 
     private final ScenarioFlags flags;
+    private final RefundScenario refunds;
     private final ShopClient shop;
-    private final int ratePerSecond;
+    private final double ratePerSecond;
     private final double errorShare;
     private final AtomicLong txSeq = new AtomicLong(100_000);
     private final Map<Integer, Deque<Long>> failedTx = new ConcurrentHashMap<>();
     private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor();
     private final ExecutorService workers = Executors.newFixedThreadPool(48);
 
-    public TrafficGenerator(ScenarioFlags flags, @Value("${demo.traffic.base-url}") String baseUrl,
-            @Value("${demo.traffic.rate-per-second:4}") int ratePerSecond,
+    public TrafficGenerator(ScenarioFlags flags, RefundScenario refunds, @Value("${demo.traffic.base-url}") String baseUrl,
+            @Value("${demo.traffic.rate-per-second:4}") double ratePerSecond,
             @Value("${demo.traffic.error-share:0.06}") double errorShare) {
         this.flags = flags;
+        this.refunds = refunds;
         this.shop = new ShopClient(baseUrl);
         this.ratePerSecond = ratePerSecond;
         this.errorShare = errorShare;
@@ -55,7 +58,11 @@ public class TrafficGenerator {
     @EventListener(ApplicationReadyEvent.class)
     void start() {
         log.info("Traffic generator started: {} normal requests/s, bug share {}", ratePerSecond, errorShare);
-        ticker.scheduleAtFixedRate(this::tick, 2_000, 1_000L / ratePerSecond, TimeUnit.MILLISECONDS);
+        if (ratePerSecond <= 0) {
+            return;
+        }
+        long periodMs = Math.max(1L, Math.round(1_000d / ratePerSecond));
+        ticker.scheduleAtFixedRate(this::tick, 2_000, periodMs, TimeUnit.MILLISECONDS);
         ticker.scheduleAtFixedRate(this::bursts, 5_000, 10_000, TimeUnit.MILLISECONDS);
     }
 
@@ -68,6 +75,9 @@ public class TrafficGenerator {
     private void tick() {
         try {
             workers.submit(this::normalRequest);
+            if (refunds.isActive() && ThreadLocalRandom.current().nextDouble() < REFUND_SHARE) {
+                workers.submit(this::refundRequest);
+            }
             for (int bug : flags.activeBugs()) {
                 if (ThreadLocalRandom.current().nextDouble() < errorShare) {
                     workers.submit(() -> triggerRequest(bug));
@@ -142,6 +152,19 @@ public class TrafficGenerator {
             default -> {
             }
         }
+    }
+
+    private static final double REFUND_SHARE = 0.25;
+
+    /**
+     * Refund scenario traffic: three of four are partial. Paid in 1..6 installments, so a partial refund whose amount
+     * does not divide evenly by 3 or 6 installments hits the error path; full refunds never do.
+     */
+    private void refundRequest() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        String type = random.nextInt(4) < 3 ? "partial" : "full";
+        String amount = "%d.%02d".formatted(random.nextInt(10, 500), random.nextInt(100));
+        shop.refund(txSeq.incrementAndGet(), null, type, amount, random.nextInt(1, 7));
     }
 
     private static final int RETRY_POOL = 40;

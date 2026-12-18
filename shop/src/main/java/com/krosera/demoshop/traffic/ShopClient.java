@@ -3,6 +3,7 @@ package com.krosera.demoshop.traffic;
 import com.krosera.demoshop.inventory.StockController;
 import com.krosera.demoshop.logging.BusinessTx;
 import com.krosera.demoshop.order.OrderRequest;
+import com.krosera.demoshop.order.RefundRequest;
 import com.krosera.demoshop.payment.CheckoutController;
 import com.krosera.demoshop.user.UserController;
 import java.time.LocalDate;
@@ -45,6 +46,11 @@ class ShopClient {
     void checkout(long orderId, int amountCents, int installments) {
         call(http.post().uri("/api/checkout").header(BusinessTx.HEADER, BusinessTx.orderNo(orderId))
                 .body(new CheckoutController.CheckoutRequest(orderId, amountCents, installments)));
+    }
+
+    void refund(long orderId, String refundId, String type, String amount, int installments) {
+        call(http.post().uri("/api/orders/{id}/refund", orderId).header(BusinessTx.HEADER, BusinessTx.orderNo(orderId))
+                .body(new RefundRequest(refundId, type, amount, installments)));
     }
 
     void reserve(String sku, int qty) {

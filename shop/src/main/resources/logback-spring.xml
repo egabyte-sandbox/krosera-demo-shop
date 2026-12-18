@@ -58,12 +58,18 @@
             </encoder>
         </appender>
     </springProfile>
+    <!-- GELF_GATE (test environment): cut and reopen the shipping while the shop keeps running, dropping or
+         buffering the records of the cut (GET/PUT /demo/api/gelf, EGMS-1954). Open by default. -->
     <springProfile name="gelf">
+        <appender name="GELF_GATE" class="com.krosera.demoshop.logging.GelfGate">
+            <bufferLimit>${GELF_BUFFER_LIMIT:-200000}</bufferLimit>
+            <appender-ref ref="GELF_TCP"/>
+        </appender>
         <appender name="GELF" class="ch.qos.logback.classic.AsyncAppender">
             <queueSize>2048</queueSize>
             <discardingThreshold>0</discardingThreshold>
             <neverBlock>true</neverBlock>
-            <appender-ref ref="GELF_TCP"/>
+            <appender-ref ref="GELF_GATE"/>
         </appender>
     </springProfile>
 

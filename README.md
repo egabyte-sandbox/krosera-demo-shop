@@ -43,6 +43,26 @@ version/commit, REQ-ING-006). Controller: `DEMO_REPO_DIR`, `DEMO_BASE_TAG` (`dem
 `demo-baseline` is a tag on the `main` commit that holds all eight bugs; the Release engineer creates it after the
 first merge of this code. Pull-request mode needs `gh` logged in with push and merge rights on this repo.
 
+## Acceptance test hooks (EGMS-1954)
+
+Test-environment knobs for the Krosera phase 1 acceptance run; the eight bugs, their traffic and the 8x30 criterion are
+unchanged.
+
+- `DEMO_VERSION` overrides the logged `version` (default: the build version); `DEMO_TRAFFIC_RATE` (requests/s, decimal,
+  `0` = no generated traffic) and `DEMO_TRAFFIC_BASE_URL` (send the generated traffic through a load balancer) let two
+  instances share one traffic stream.
+- **GELF gate** (profile `gelf`): `GET /demo/api/gelf` (state `open|cut|flushing`, mode, `buffered`, `dropped`,
+  `overflow`, `flushed`), `PUT /demo/api/gelf/cut?mode=loss` (records of the cut never reach Graylog),
+  `PUT /demo/api/gelf/cut?mode=buffer` (records are held, `GELF_BUFFER_LIMIT` default 200000), `PUT /demo/api/gelf/open`
+  (held records are sent first, in order, with their own timestamps). The shop keeps serving throughout.
+- **Refunds:** `POST /api/orders/{id}/refund` `{"refundId":"RF-...","type":"partial|full","amount":"120.50","installments":3}`.
+  Records carry `refund_id`, `refund_type`; the single completion record adds `refund_status=completed`. A retry with
+  the same `refundId` after completion answers `replayed` without a second completion. Demo-only header
+  `X-Demo-Refund-Outcome: fail` (provider declines, 502) or `stall` (202 pending, no completion record).
+  Error path: a partial refund whose amount does not split evenly over the installments (e.g. 100.00 over 3) fails
+  with `ArithmeticException` (`RefundSplitter`). Refund traffic is off by default: `DEMO_REFUND_TRAFFIC=true` or
+  `PUT /demo/api/refund-scenario?active=true`.
+
 ## Build time (REQ-DMO-002 target: under 90 s)
 
 Measured on the Egabyte build PC, `mvnw -pl shop clean package` including unit tests: 36, 43 and 41 s; without tests
