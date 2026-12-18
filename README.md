@@ -63,6 +63,29 @@ unchanged.
   with `ArithmeticException` (`RefundSplitter`). Refund traffic is off by default: `DEMO_REFUND_TRAFFIC=true` or
   `PUT /demo/api/refund-scenario?active=true`.
 
+## Reconciliation demo (EGMS-1502)
+
+A separate, fixed-data demo call in the controller (`control/`, package `recon`); the eight bugs, the random traffic
+and the phase 1 criterion are unchanged. In memory, per run (the last 50 runs), no new process, database or queue; no
+payment, refund, legal invoice or notification is created.
+
+- `POST /demo/runs?scenario=standard|clean|price-d` (controller port, default `standard`): for each of four business
+  transactions A-D (`X-Business-Tx-Id: ORD-<run>-<letter>`, retries keep it) the driver writes the approval
+  (product, approved quantity, unit price 100 TL), then sends a real `POST /api/orders` to `DEMO_SHOP_URL` (delivery
+  date `06/06/2026`) and hands the product and quantity read from the HTTP 201 body to the sample invoice desk, which
+  prices them with its own tariff. The driver makes the deviations: in `standard` A is approved for 3 and ordered as 2,
+  B gets no invoice, C two different invoices, D one invoice sent twice; `clean` is the healthy run; `price-d` is
+  `standard` with D invoiced at 90 TL. The invoice desk is never given the approvals.
+- Exports, read-only: `GET /demo/runs/{runId}` (price list, `invoiceDueSeconds`, transactions),
+  `/approvals`, `/orders` (fields from the order responses; both listed only once the run has finished, with
+  `complete: true` and `completeThrough`; while it runs 409 `status: running`, `records: null`), `/invoices` (every delivery as delivered: tx id, invoice
+  id, product, quantity, amount in kuruş, currency). `/invoices` states `status` (`collecting` = complete up to the last
+  processed delivery, `complete` = the driver sealed the run, complete up to the read) and `completeThrough`. A run the
+  process does not hold (lost with a restart, evicted) answers 404 `status: unknown`, `records: null`, never an empty
+  complete list. The scenario name is only in the start answer and `GET /demo/runs`; no export carries an expected
+  finding. `DEMO_INVOICE_DUE_SECONDS` (default 300) sets the due time published in the run metadata.
+- The expected findings and the reference evaluator are test code only (`ReconDemoTest`, `ReferenceEvaluator`).
+
 ## Build time (REQ-DMO-002 target: under 90 s)
 
 Measured on the Egabyte build PC, `mvnw -pl shop clean package` including unit tests: 36, 43 and 41 s; without tests
