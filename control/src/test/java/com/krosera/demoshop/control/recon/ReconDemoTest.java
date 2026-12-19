@@ -15,6 +15,10 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -124,6 +128,59 @@ class ReconDemoTest {
         ReconRuns.Reply unknown = recon.handle("GET", "/demo/runs/RNOPE/orders", null).orElseThrow();
         assertThat(unknown.status()).isEqualTo(404);
         assertThat(Json.object(Json.parse(unknown.body()))).containsEntry("records", null).containsEntry("complete", false);
+    }
+
+    /**
+     * EGMS-2061: status and completeness come from one read, so a run finishing mid-request never answers
+     * {@code status: running} with {@code complete: true}. The window is tiny, so many runs are raced by several readers.
+     */
+    @Test
+    void aReadRacingTheEndOfTheRunNeverSaysRunningAndComplete() throws InterruptedException {
+        AtomicReference<String> runId = new AtomicReference<>();
+        shop.onRequest = txId -> runId.set(txId.split("-")[1]);
+        List<String> mixed = new CopyOnWriteArrayList<>();
+        AtomicBoolean stop = new AtomicBoolean();
+        AtomicInteger completeReads = new AtomicInteger();
+        List<Thread> readers = new ArrayList<>();
+        for (int r = 0; r < 3; r++) {
+            Thread reader = new Thread(() -> {
+                while (!stop.get()) {
+                    String id = runId.get();
+                    if (id == null) {
+                        Thread.onSpinWait();
+                        continue;
+                    }
+                    for (String part : List.of("/approvals", "/orders")) {
+                        ReconRuns.Reply reply = recon.handle("GET", "/demo/runs/" + id + part, null).orElseThrow();
+                        Map<String, Object> answer = Json.object(Json.parse(reply.body()));
+                        boolean running = "running".equals(answer.get("status"));
+                        boolean complete = Boolean.TRUE.equals(answer.get("complete"));
+                        if (running == complete || (reply.status() == 200) != complete) {
+                            mixed.add(reply.status() + " " + reply.body());
+                        }
+                        if (complete) {
+                            completeReads.incrementAndGet();
+                        }
+                    }
+                }
+            });
+            reader.setDaemon(true);
+            readers.add(reader);
+            reader.start();
+        }
+        try {
+            for (int run = 0; run < 150 && mixed.isEmpty(); run++) {
+                startRun("standard");
+            }
+        } finally {
+            stop.set(true);
+            for (Thread reader : readers) {
+                reader.join(10_000);
+            }
+        }
+
+        assertThat(completeReads.get()).isPositive();
+        assertThat(mixed).isEmpty();
     }
 
     @Test
