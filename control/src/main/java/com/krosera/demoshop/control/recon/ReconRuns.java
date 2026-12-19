@@ -87,17 +87,16 @@ public final class ReconRuns {
             if (part.isEmpty()) {
                 return Optional.of(new Reply(200, Json.write(run.meta())));
             }
-            // Status first: once it says finished, the run's records can no longer change.
-            String status = run.status();
-            Instant finishedAt = run.finishedAt();
-            if (finishedAt == null) {
-                return Optional.of(new Reply(409, Json.write(incomplete(runId, status,
+            // Status and finish time in one read (EGMS-2061): once it says finished, the records can no longer change.
+            Run.State state = run.state();
+            if (state.finishedAt() == null) {
+                return Optional.of(new Reply(409, Json.write(incomplete(runId, state.status(),
                         "the run is still running; its " + part + " are listed once it has finished"))));
             }
             List<Map<String, Object>> rows = part.equals("approvals")
                     ? run.ledger.all().stream().map(Approval::toJson).toList()
                     : run.receipts().stream().map(OrderReceipt::toJson).toList();
-            return Optional.of(new Reply(200, Json.write(records(runId, status, finishedAt, rows))));
+            return Optional.of(new Reply(200, Json.write(records(runId, state.status(), state.finishedAt(), rows))));
         } catch (IllegalArgumentException e) {
             return Optional.of(new Reply(400, Json.write(Map.of("message", String.valueOf(e.getMessage())))));
         }
@@ -282,8 +281,9 @@ public final class ReconRuns {
             finishedAt = at;
         }
 
-        synchronized Instant finishedAt() {
-            return finishedAt;
+        /** Status and finish time read together, so a run finishing in between cannot mix the two. */
+        synchronized State state() {
+            return new State(status(), finishedAt);
         }
 
         synchronized String status() {
@@ -310,6 +310,9 @@ public final class ReconRuns {
             json.put("exports", List.of("/demo/runs/" + runId + "/approvals", "/demo/runs/" + runId + "/orders",
                     "/demo/runs/" + runId + "/invoices"));
             return json;
+        }
+
+        record State(String status, Instant finishedAt) {
         }
     }
 }
