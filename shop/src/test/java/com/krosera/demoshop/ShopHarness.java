@@ -4,11 +4,13 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 
 /** Boots the shop on a free port (traffic generator off) and gives tests a client that never throws on 4xx/5xx. */
+@ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT, properties = {"demo.traffic.enabled=false", "demo.scenarios="})
 public abstract class ShopHarness {
 

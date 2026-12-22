@@ -63,6 +63,13 @@ unchanged.
   with `ArithmeticException` (`RefundSplitter`). Refund traffic is off by default: `DEMO_REFUND_TRAFFIC=true` or
   `PUT /demo/api/refund-scenario?active=true`.
 
+## Structured records in tests (EGMS-3195)
+
+The tests that boot the shop run with the `test` profile: every log record is also printed to the console as one JSON
+line, with the same encoder and fields (`RecordEncoder`) as the shipped one. Krosera's evidence guard counts these lines
+in the test output of a pull request, so a renamed transaction id, a dropped version field or a dropped completion field
+is seen before the merge.
+
 ## Reconciliation demo (EGMS-1502)
 
 A separate, fixed-data demo call in the controller (`control/`, package `recon`); the eight bugs, the random traffic

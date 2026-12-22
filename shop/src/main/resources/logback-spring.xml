@@ -18,7 +18,7 @@
             <graylogPort>${GELF_PORT}</graylogPort>
             <connectTimeout>3000</connectTimeout>
             <reconnectInterval>10</reconnectInterval>
-            <encoder class="de.siegmar.logbackgelf.GelfEncoder">
+            <encoder class="com.krosera.demoshop.logging.RecordEncoder">
                 <originHost>krosera-demo-shop</originHost>
                 <includeRawMessage>false</includeRawMessage>
                 <includeMarker>true</includeMarker>
@@ -29,10 +29,6 @@
                 <fullPatternLayout class="ch.qos.logback.classic.PatternLayout">
                     <pattern>%m%n</pattern>
                 </fullPatternLayout>
-                <staticField>service:krosera-demo-shop</staticField>
-                <staticField>env:${DEMO_ENV}</staticField>
-                <staticField>version:${DEMO_VERSION}</staticField>
-                <staticField>commit:${DEMO_COMMIT}</staticField>
             </encoder>
         </appender>
     </springProfile>
@@ -42,7 +38,7 @@
             <graylogPort>${GELF_PORT}</graylogPort>
             <connectTimeout>3000</connectTimeout>
             <reconnectInterval>10</reconnectInterval>
-            <encoder class="de.siegmar.logbackgelf.GelfEncoder">
+            <encoder class="com.krosera.demoshop.logging.RecordEncoder">
                 <originHost>krosera-demo-shop</originHost>
                 <includeRawMessage>false</includeRawMessage>
                 <includeMarker>true</includeMarker>
@@ -53,8 +49,7 @@
                 <fullPatternLayout class="ch.qos.logback.classic.PatternLayout">
                     <pattern>%m%n</pattern>
                 </fullPatternLayout>
-                <staticField>service:krosera-demo-shop</staticField>
-                <staticField>env:${DEMO_ENV}</staticField>
+                <versionFields>false</versionFields>
             </encoder>
         </appender>
     </springProfile>
@@ -71,6 +66,24 @@
             <neverBlock>true</neverBlock>
             <appender-ref ref="GELF_GATE"/>
         </appender>
+    </springProfile>
+
+    <!-- Profile "test" (the tests that boot the shop): every record is also printed to the console as one JSON line, with
+         the same encoder and fields as the shipped one, so a test run shows what the log platform would get. Krosera's
+         evidence guard reads these lines from the test output of a pull request (EGMS-3195). -->
+    <springProfile name="test">
+        <appender name="RECORDS" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="com.krosera.demoshop.logging.RecordEncoder">
+                <originHost>krosera-demo-shop</originHost>
+                <includeRawMessage>false</includeRawMessage>
+                <includeMarker>true</includeMarker>
+                <includeLevelName>true</includeLevelName>
+                <appendNewline>true</appendNewline>
+            </encoder>
+        </appender>
+        <root level="INFO">
+            <appender-ref ref="RECORDS"/>
+        </root>
     </springProfile>
 
     <root level="INFO">
